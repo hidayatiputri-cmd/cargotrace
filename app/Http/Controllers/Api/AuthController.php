@@ -26,7 +26,7 @@ class AuthController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => $validated['role'] ?? User::ROLE_CUSTOMER,
+            'role' => User::ROLE_CUSTOMER,
         ]);
 
         $tokenName = $request->input('device_name', 'CargoTrace-API-Token');

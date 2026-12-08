@@ -156,6 +156,22 @@ class FullRestApiTest extends TestCase
             ->assertJsonValidationErrors(['name', 'email', 'password']);
     }
 
+    public function test_api_register_rejects_privileged_role_escalation(): void
+    {
+        $response = $this->postJson('/api/register', [
+            'name' => 'Attacker Admin',
+            'email' => 'attacker@test.com',
+            'password' => 'secret12345',
+            'password_confirmation' => 'secret12345',
+            'role' => 'admin',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['role']);
+
+        $this->assertDatabaseMissing('users', ['email' => 'attacker@test.com']);
+    }
+
     public function test_api_login_authenticates_and_returns_token(): void
     {
         $response = $this->postJson('/api/login', [

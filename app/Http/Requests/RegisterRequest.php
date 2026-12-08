@@ -18,7 +18,8 @@ class RegisterRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'role' => ['nullable', 'string', 'in:' . User::ROLE_ADMIN . ',' . User::ROLE_OPERATOR . ',' . User::ROLE_CUSTOMER],
+            // Public self-registration is strictly scoped to customer accounts
+            'role' => ['nullable', 'string', 'in:' . User::ROLE_CUSTOMER],
         ];
     }
 }

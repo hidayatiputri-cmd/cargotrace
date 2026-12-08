@@ -5,7 +5,7 @@
 [![MySQL 8.0+](https://img.shields.io/badge/MySQL-8.0+-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://mysql.com)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4.0-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com)
 [![Leaflet.js](https://img.shields.io/badge/Leaflet.js-1.9.4-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com)
-[![Tests Passing](https://img.shields.io/badge/Tests-60%20Passed-emerald?style=for-the-badge&logo=checkmarx&logoColor=white)](#automated-testing-guide)
+[![Tests Passing](https://img.shields.io/badge/Tests-61%20Passed-emerald?style=for-the-badge&logo=checkmarx&logoColor=white)](#automated-testing-guide)
 [![Live Deployment](https://img.shields.io/badge/Deployment-Railway-0B0D0E?style=for-the-badge&logo=railway&logoColor=white)](https://cargotrace-production-eeb7c991.up.railway.app)
 
 **CargoTrace** is an enterprise-grade multi-modal shipment visibility, operational intelligence, and cargo tracking platform built on **Laravel 12** and **MySQL 8.0**. Designed for international shipping lines, freight airlines, transshipment hubs, logistics operators, and global cargo consignees, CargoTrace delivers end-to-end voyage traceability, deterministic SLA delay detection, incident exception workflows, interactive geospatial mapping via **Leaflet.js**, real-time environmental weather telemetry via **Open-Meteo**, bilingual localization (**English & Indonesian**), and a comprehensive **Laravel Sanctum-powered REST API**.
@@ -88,7 +88,7 @@ CargoTrace follows a strict **Layered Architecture (Separation of Concerns)** to
 │  Routes & Middleware                         │
 │  - auth:web / auth:sanctum                   │
 │  - SetLocale (en / id session resolution)    │
-│  - EnsureUserHasRole (admin, operator, etc.) │
+│  - RoleMiddleware (role:admin,operator,etc.) │
 └──────────────────────┬───────────────────────┘
                        │
                        ▼
@@ -122,13 +122,18 @@ CargoTrace follows a strict **Layered Architecture (Separation of Concerns)** to
 └──────────────────────────────────────────────┘
 ```
 
-- **Routes & Middleware**: Handles authentication, web/API session resolution, language switching (`SetLocale`), and role access gates (`EnsureUserHasRole`).
+- **Routes & Middleware**: Handles authentication, web/API session resolution, language switching (`SetLocale`), and role access gates (`RoleMiddleware` aliased as `role`).
 - **FormRequests**: Validates incoming payload shapes, data types, foreign keys, coordinates, and enum values prior to controller execution.
 - **Controllers**: Thin orchestration endpoints delegating domain processing directly to the service layer.
 - **Service Layer**: Self-contained business logic modules ensuring 100% feature and validation parity between the web UI and REST API.
 - **Eloquent Models**: Strongly typed relationships (`belongsTo`, `hasMany`), attribute casts, and query scopes.
 - **API Resources**: Strict JSON response transformations (`ShipmentResource`, `TrackingEventResource`, `ShipmentExceptionResource`) that prevent schema leakage.
 - **Centralized Exception Handler**: Structured JSON error envelopes in `bootstrap/app.php` (`401`, `403`, `404`, `422`, `500`) with zero sensitive stack trace exposure in production.
+
+> **Detailed Technical Documentation**:
+> - **Architecture Guide**: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+> - **Database Schema & ERD**: [`docs/ERD.md`](docs/ERD.md)
+> - **REST API Reference**: [`docs/API.md`](docs/API.md)
 
 ---
 
@@ -212,9 +217,9 @@ Delay evaluation is fully transparent, predictable, and reproducible:
 - Decoupled API: REST API endpoints remain unaffected by web locale session and return standard ISO payload schemas.
 
 ### 8. Comprehensive REST API & Postman Collection
-- RESTful JSON endpoints for Auth, Shipments, Tracking Events, Exceptions, Carriers, and Locations.
-- Authenticated via **Laravel Sanctum** bearer tokens.
-- Complete Postman collection located at [`docs/CargoTrace.postman_collection.json`](docs/CargoTrace.postman_collection.json).
+- RESTful JSON endpoints for Auth, Shipments, Tracking Events, Exceptions, Carriers, Locations, Notifications, and Audit Logs.
+- Authenticated via **Laravel Sanctum** bearer tokens (with public `/api/register` locked strictly to `customer` role).
+- Full API reference at [`docs/API.md`](docs/API.md) and Postman YAML collection at [`docs/CargoTrace Global Shipment Visibility & Tracking REST API/`](docs/CargoTrace%20Global%20Shipment%20Visibility%20%26%20Tracking%20REST%20API/).
 
 ---
 
@@ -297,8 +302,14 @@ erDiagram
 
    # CargoTrace Operational Configuration
    DELAY_THRESHOLD_HOURS=12
-   OPEN_METEO_BASE_URL=https://api.open-meteo.com/v1/forecast
-   OPEN_METEO_TIMEOUT=5
+
+   # External Weather & Geocoding API (Open-Meteo / OpenWeatherMap)
+   WEATHER_API_BASE_URL=https://api.open-meteo.com/v1/forecast
+   WEATHER_API_KEY=
+   WEATHER_API_TIMEOUT=5
+   WEATHER_CACHE_TTL=900
+   GEOCODING_API_BASE_URL=https://geocoding-api.open-meteo.com/v1/search
+   GEOCODING_API_TIMEOUT=5
    ```
 
 4. **Generate Application Key**:
@@ -331,7 +342,7 @@ erDiagram
 
 ## Automated Testing Guide
 
-CargoTrace includes a 100% passing automated test suite with **60 test cases** and **335 assertions** covering unit rules, service layer interactions, HTTP policies, multi-tenant isolation, localization, and REST API contracts.
+CargoTrace includes a 100% passing automated test suite with **61 test cases** and **339 assertions** covering unit rules, service layer interactions, HTTP policies, multi-tenant isolation, localization, security boundaries, and REST API contracts.
 
 ### Running the Full Test Suite
 Execute tests via PHPUnit / Artisan:
@@ -362,25 +373,27 @@ php artisan test tests/Feature/LocalizationTest.php
 
 ## Postman Collection Guide
 
-A complete, pre-configured Postman v2.1 collection is available at:
-[`docs/CargoTrace.postman_collection.json`](docs/CargoTrace.postman_collection.json)
+A complete, pre-configured Postman collection folder (with YAML request definitions) is available at:
+[`docs/CargoTrace Global Shipment Visibility & Tracking REST API/`](docs/CargoTrace%20Global%20Shipment%20Visibility%20%26%20Tracking%20REST%20API/)
+
+Full endpoint documentation is also available in [`docs/API.md`](docs/API.md).
 
 ### Importing into Postman
 1. Open Postman.
-2. Click **Import** in the top navigation.
-3. Select or drag the file [`docs/CargoTrace.postman_collection.json`](docs/CargoTrace.postman_collection.json).
-4. Set the collection variable `base_url` to `http://localhost:8000` (or `https://cargotrace-production-eeb7c991.up.railway.app` for the live environment).
+2. Click **Import** in the upper navigation and select the folder `docs/CargoTrace Global Shipment Visibility & Tracking REST API/`.
+3. Set the collection variable `base_url` to `http://127.0.0.1:8000/api` (or `https://cargotrace-production-eeb7c991.up.railway.app/api` for the live production environment).
 
 ### Automated Token Inheritance
-1. Execute the **Auth > Operator Login** or **Auth > Customer Login** request.
-2. The collection includes a post-response test script that automatically extracts the Sanctum `bearer_token` from the response JSON and saves it to collection variables:
+1. Execute the **1. Authentication > POST Login (Operator)** or **POST Login (Customer)** request.
+2. The collection includes a post-response test script that extracts `access_token` from the response JSON and stores it in collection variables:
    ```javascript
-   if (pm.response.code === 200) {
-       var jsonData = pm.response.json();
-       pm.collectionVariables.set("bearer_token", jsonData.token);
+   var jsonData = pm.response.json();
+   if (jsonData.access_token) {
+       pm.collectionVariables.set('token', jsonData.access_token);
+       pm.collectionVariables.set('operator_token', jsonData.access_token);
    }
    ```
-3. All subsequent requests in the collection automatically inherit this Bearer Token.
+3. All subsequent requests in the collection automatically inherit `{{token}}` as the Bearer Token.
 
 ---
 
