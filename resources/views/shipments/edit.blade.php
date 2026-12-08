@@ -12,6 +12,20 @@
         </div>
     </div>
 
+    @if($errors->any())
+        <div class="p-4 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-300 text-xs shadow-lg space-y-1">
+            <div class="font-bold flex items-center space-x-1.5">
+                <svg class="w-4 h-4 text-rose-400 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                <span>Update rejected — please review the errors below:</span>
+            </div>
+            <ul class="list-disc pl-5 space-y-0.5">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="bg-[#1c1236] rounded-2xl border border-[#33215c] shadow-xl p-6 sm:p-8">
         <form action="{{ route('shipments.update', $shipment) }}" method="POST" class="space-y-6">
             @csrf
@@ -65,7 +79,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">Cargo Classification</label>
                     <input type="text" name="cargo_type" value="{{ old('cargo_type', $shipment->cargo_type) }}" required
@@ -74,16 +88,22 @@
 
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">Weight (kg)</label>
-                    <input type="number" step="0.01" name="weight" value="{{ old('weight', $shipment->weight) }}" required
+                    <input type="number" step="0.01" min="0" name="weight" value="{{ old('weight', $shipment->weight) }}" required
+                        class="w-full px-3.5 py-2.5 bg-[#120b24] border border-[#33215c] rounded-xl text-xs text-white focus:ring-2 focus:ring-pink-500 focus:border-pink-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">Volume (m³)</label>
+                    <input type="number" step="0.01" min="0" name="volume" value="{{ old('volume', $shipment->volume) }}" required
                         class="w-full px-3.5 py-2.5 bg-[#120b24] border border-[#33215c] rounded-xl text-xs text-white focus:ring-2 focus:ring-pink-500 focus:border-pink-500 focus:outline-none">
                 </div>
 
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">Current Status</label>
                     <select name="current_status" required class="w-full px-3.5 py-2.5 bg-[#120b24] border border-[#33215c] rounded-xl text-xs text-white focus:ring-2 focus:ring-pink-500 focus:border-pink-500 focus:outline-none">
-                        @foreach(['booked', 'in_transit', 'customs_hold', 'exception', 'out_for_delivery', 'delivered', 'cancelled'] as $st)
+                        @foreach(['created', 'booked', 'picked_up', 'in_transit', 'customs_hold', 'exception', 'delivered', 'cancelled'] as $st)
                             <option value="{{ $st }}" {{ old('current_status', $shipment->current_status) == $st ? 'selected' : '' }}>
-                                {{ ucfirst(str_replace('_', ' ', $st)) }}
+                                {{ strtoupper(str_replace('_', ' ', $st)) }}
                             </option>
                         @endforeach
                     </select>
@@ -110,14 +130,27 @@
                 </div>
             </div>
 
+            @if($shipment->current_status === 'delivered')
+                <div class="p-3.5 rounded-xl bg-rose-950/50 border border-rose-800 space-y-2">
+                    <div class="text-xs font-bold text-rose-300">Terminal Status Administrative Override</div>
+                    <p class="text-[11px] text-slate-400">Reverting a DELIVERED shipment requires an Administrator role and a mandatory justification reason (min. 10 characters).</p>
+                    <label class="flex items-center space-x-2 text-xs text-slate-300">
+                        <input type="checkbox" name="allow_terminal_reversal" value="1" {{ old('allow_terminal_reversal') ? 'checked' : '' }} class="rounded bg-[#120b24] border-[#33215c] text-rose-600">
+                        <span>Authorize Terminal Status Reversal</span>
+                    </label>
+                    <input type="text" name="reversal_reason" value="{{ old('reversal_reason') }}" placeholder="Mandatory reversal justification reason..."
+                        class="w-full px-3 py-2 bg-[#120b24] border border-[#33215c] rounded-lg text-xs text-white focus:outline-none focus:ring-1 focus:ring-rose-500">
+                </div>
+            @endif
+
             <div class="pt-4 border-t border-[#33215c] flex items-center justify-between">
                 <div>
                     @if(auth()->user()->isAdmin())
-                        <form action="{{ route('shipments.destroy', $shipment) }}" method="POST" onsubmit="return confirm('Delete this shipment?');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="text-xs text-rose-400 hover:text-rose-300 font-semibold">Delete Shipment</button>
-                        </form>
+                        <button type="button"
+                            onclick="if (confirm('Delete this shipment?')) { document.getElementById('delete-shipment-form').submit(); }"
+                            class="text-xs text-rose-400 hover:text-rose-300 font-semibold">
+                            Delete Shipment
+                        </button>
                     @endif
                 </div>
                 <div class="flex items-center space-x-2">
@@ -126,6 +159,13 @@
                 </div>
             </div>
         </form>
+
+        @if(auth()->user()->isAdmin())
+            <form id="delete-shipment-form" action="{{ route('shipments.destroy', $shipment) }}" method="POST" class="hidden">
+                @csrf
+                @method('DELETE')
+            </form>
+        @endif
     </div>
 </div>
 @endsection

@@ -385,4 +385,191 @@ class ShipmentLifecycleAndTimelineTest extends TestCase
         $response->assertRedirect(route('shipments.show', $shipment1));
         $this->assertEquals('delivered', $shipment1->fresh()->current_status);
     }
+
+    public function test_edit_page_has_no_nested_forms_and_renders_all_required_fields(): void
+    {
+        $shipment = $this->shipmentService->createShipment([
+            'shipment_number' => 'CT-EDIT-HTML-01',
+            'customer_id' => $this->customer1->id,
+            'carrier_id' => $this->carrier->id,
+            'origin_location_id' => $this->origin->id,
+            'destination_location_id' => $this->destination->id,
+            'cargo_type' => 'Electronics',
+            'weight' => 450,
+            'volume' => 12.5,
+            'expected_departure' => now(),
+            'expected_arrival' => now()->addDays(5),
+        ], $this->admin);
+
+        $response = $this->actingAs($this->admin)->get(route('shipments.edit', $shipment));
+        $response->assertStatus(200);
+        $response->assertSee('name="volume"', false);
+        $response->assertSee('<option value="created" selected>', false);
+        $response->assertSee('<option value="picked_up"', false);
+
+        $html = $response->getContent();
+        $updateAction = route('shipments.update', $shipment);
+        $destroyAction = route('shipments.destroy', $shipment);
+
+        // Extract the update form block and ensure there is no nested <form> or DELETE method inside it
+        $updatePos = strpos($html, "<form action=\"{$updateAction}\"");
+        $this->assertNotFalse($updatePos);
+        $updateClosePos = strpos($html, '</form>', $updatePos);
+        $this->assertNotFalse($updateClosePos);
+
+        $updateFormInner = substr($html, $updatePos + 5, $updateClosePos - ($updatePos + 5));
+        $this->assertStringNotContainsString('<form', $updateFormInner);
+        $this->assertStringNotContainsString('id="delete-shipment-form"', $updateFormInner);
+        $this->assertStringNotContainsString('name="_method" value="DELETE"', $updateFormInner);
+        $this->assertStringContainsString('name="_method" value="PUT"', $updateFormInner);
+        $this->assertStringContainsString("id=\"delete-shipment-form\" action=\"{$destroyAction}\"", $html);
+    }
+
+    public function test_web_update_rejects_invalid_status_transition_without_deleting_shipment(): void
+    {
+        $shipment = $this->shipmentService->createShipment([
+            'shipment_number' => 'CT-WEB-INVALID-01',
+            'customer_id' => $this->customer1->id,
+            'carrier_id' => $this->carrier->id,
+            'origin_location_id' => $this->origin->id,
+            'destination_location_id' => $this->destination->id,
+            'cargo_type' => 'Semiconductors',
+            'weight' => 500,
+            'volume' => 8,
+            'expected_departure' => now(),
+            'expected_arrival' => now()->addDays(5),
+        ], $this->admin);
+
+        $payload = [
+            'customer_id' => $this->customer1->id,
+            'carrier_id' => $this->carrier->id,
+            'origin_location_id' => $this->origin->id,
+            'destination_location_id' => $this->destination->id,
+            'cargo_type' => 'Semiconductors',
+            'weight' => 500,
+            'volume' => 8,
+            'expected_departure' => now()->format('Y-m-d\TH:i'),
+            'expected_arrival' => now()->addDays(5)->format('Y-m-d\TH:i'),
+            'current_status' => 'in_transit', // Illegal jump from CREATED -> IN_TRANSIT
+        ];
+
+        // Admin attempting invalid jump CREATED -> IN_TRANSIT must fail validation and NOT delete
+        $adminResponse = $this->actingAs($this->admin)
+            ->from(route('shipments.edit', $shipment))
+            ->put(route('shipments.update', $shipment), $payload);
+
+        $adminResponse->assertRedirect(route('shipments.edit', $shipment));
+        $adminResponse->assertSessionHasErrors('status');
+
+        $this->assertDatabaseHas('shipments', [
+            'id' => $shipment->id,
+            'shipment_number' => 'CT-WEB-INVALID-01',
+            'current_status' => 'created',
+        ]);
+
+        // Operator attempting invalid jump CREATED -> DELIVERED must fail validation and NOT delete
+        $payload['current_status'] = 'delivered';
+        $opResponse = $this->actingAs($this->operator)
+            ->from(route('shipments.edit', $shipment))
+            ->put(route('shipments.update', $shipment), $payload);
+
+        $opResponse->assertRedirect(route('shipments.edit', $shipment));
+        $opResponse->assertSessionHasErrors('status');
+
+        $this->assertDatabaseHas('shipments', [
+            'id' => $shipment->id,
+            'current_status' => 'created',
+        ]);
+    }
+
+    public function test_web_update_accepts_valid_sequential_transitions_and_preserves_timeline(): void
+    {
+        // Creation via web defaults/enforces CREATED
+        $createResponse = $this->actingAs($this->operator)->post(route('shipments.store'), [
+            'shipment_number' => 'CT-WEB-SEQ-01',
+            'customer_id' => $this->customer1->id,
+            'carrier_id' => $this->carrier->id,
+            'origin_location_id' => $this->origin->id,
+            'destination_location_id' => $this->destination->id,
+            'cargo_type' => 'Optical Lenses',
+            'weight' => 300,
+            'volume' => 4,
+            'expected_departure' => now()->format('Y-m-d\TH:i'),
+            'expected_arrival' => now()->addDays(6)->format('Y-m-d\TH:i'),
+        ]);
+
+        $shipment = Shipment::where('shipment_number', 'CT-WEB-SEQ-01')->firstOrFail();
+        $createResponse->assertRedirect(route('shipments.show', $shipment));
+        $this->assertEquals('created', $shipment->current_status);
+
+        // Creating with non-CREATED status is rejected
+        $badCreate = $this->actingAs($this->operator)->post(route('shipments.store'), [
+            'shipment_number' => 'CT-WEB-BAD-CREATE',
+            'customer_id' => $this->customer1->id,
+            'carrier_id' => $this->carrier->id,
+            'origin_location_id' => $this->origin->id,
+            'destination_location_id' => $this->destination->id,
+            'cargo_type' => 'Optical Lenses',
+            'weight' => 300,
+            'volume' => 4,
+            'expected_departure' => now()->format('Y-m-d\TH:i'),
+            'expected_arrival' => now()->addDays(6)->format('Y-m-d\TH:i'),
+            'current_status' => 'in_transit',
+        ]);
+        $badCreate->assertSessionHasErrors('current_status');
+        $this->assertDatabaseMissing('shipments', ['shipment_number' => 'CT-WEB-BAD-CREATE']);
+
+        // Sequential updates via Web PUT /shipments/{id}
+        foreach (['booked', 'picked_up', 'in_transit', 'delivered'] as $nextStatus) {
+            $resp = $this->actingAs($this->admin)->put(route('shipments.update', $shipment), [
+                'customer_id' => $this->customer1->id,
+                'carrier_id' => $this->carrier->id,
+                'origin_location_id' => $this->origin->id,
+                'destination_location_id' => $this->destination->id,
+                'cargo_type' => 'Optical Lenses',
+                'weight' => 300,
+                'volume' => 4,
+                'expected_departure' => $shipment->expected_departure->format('Y-m-d\TH:i'),
+                'expected_arrival' => $shipment->expected_arrival->format('Y-m-d\TH:i'),
+                'current_status' => $nextStatus,
+            ]);
+
+            $resp->assertRedirect(route('shipments.show', $shipment));
+            $this->assertEquals($nextStatus, $shipment->fresh()->current_status);
+        }
+
+        // All 5 lifecycle events preserved append-only (created + 4 transitions)
+        $this->assertEquals(5, $shipment->trackingEvents()->count());
+    }
+
+    public function test_api_update_rejects_invalid_status_transition_with_422_and_preserves_shipment(): void
+    {
+        $shipment = $this->shipmentService->createShipment([
+            'shipment_number' => 'CT-API-INV-01',
+            'customer_id' => $this->customer1->id,
+            'carrier_id' => $this->carrier->id,
+            'origin_location_id' => $this->origin->id,
+            'destination_location_id' => $this->destination->id,
+            'cargo_type' => 'Industrial Sensors',
+            'weight' => 250,
+            'volume' => 3,
+            'expected_departure' => now(),
+            'expected_arrival' => now()->addDays(4),
+        ], $this->operator);
+
+        $token = $this->admin->createToken('test-admin')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->putJson("/api/shipments/{$shipment->id}", [
+                'current_status' => 'in_transit',
+            ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
+
+        $this->assertDatabaseHas('shipments', [
+            'id' => $shipment->id,
+            'current_status' => 'created',
+        ]);
+    }
 }

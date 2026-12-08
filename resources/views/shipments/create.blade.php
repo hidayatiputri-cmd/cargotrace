@@ -131,8 +131,7 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">Initial Lifecycle Status *</label>
                         <select name="current_status" required class="w-full px-3.5 py-2.5 bg-[#120b24] border border-[#33215c] rounded-xl text-xs text-pink-400 font-bold focus:ring-2 focus:ring-pink-500 focus:border-pink-500 focus:outline-none">
-                            <option value="created" {{ old('current_status', 'created') === 'created' ? 'selected' : '' }}>CREATED (Draft / Registered)</option>
-                            <option value="booked" {{ old('current_status') === 'booked' ? 'selected' : '' }}>BOOKED (Carrier Slot Confirmed)</option>
+                            <option value="created" selected>CREATED (Draft / Registered)</option>
                         </select>
                         <p class="text-[10px] text-slate-500 mt-1">Lifecycle progresses sequentially: CREATED &rarr; BOOKED &rarr; PICKED_UP &rarr; IN_TRANSIT &rarr; DELIVERED</p>
                     </div>

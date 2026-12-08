@@ -192,6 +192,14 @@ class ShipmentService
                 ? strtolower(trim($data['current_status']))
                 : Shipment::STATUS_CREATED;
 
+            if ($initialStatus !== Shipment::STATUS_CREATED) {
+                throw ValidationException::withMessages([
+                    'current_status' => [
+                        "New shipments must start with initial status 'CREATED'. Cannot initialize shipment as '" . strtoupper($initialStatus) . "'."
+                    ],
+                ]);
+            }
+
             // Evaluate initial delay if estimated arrival provided
             $expectedArrival = $data['expected_arrival'];
             $estimatedArrival = $data['estimated_arrival'] ?? $expectedArrival;
@@ -320,6 +328,20 @@ class ShipmentService
                         'title' => "Shipment #{$shipment->shipment_number}: Status -> " . strtoupper($targetStatus),
                         'message' => "Shipment status changed from " . strtoupper($oldStatus) . " to " . strtoupper($targetStatus) . ".",
                     ]);
+
+                    if ($oldStatus === Shipment::STATUS_DELIVERED) {
+                        AuditLog::log(
+                            $actor?->id,
+                            'terminal_status_reversal',
+                            'Shipment',
+                            $shipment->id,
+                            ['previous_status' => $oldStatus],
+                            [
+                                'reverted_to' => $targetStatus,
+                                'reason' => $data['reversal_reason'] ?? 'Administrative correction',
+                            ]
+                        );
+                    }
                 }
             }
 

@@ -139,12 +139,12 @@ class ShipmentController extends Controller
             ->with('success', "Shipment #{$shipment->shipment_number} updated successfully.");
     }
 
-    public function destroy(Shipment $shipment): RedirectResponse
+    public function destroy(Request $request, Shipment $shipment): RedirectResponse
     {
         Gate::authorize('delete', $shipment);
 
         $num = $shipment->shipment_number;
-        $shipment->delete();
+        $this->shipmentService->deleteShipment($shipment, $request->user());
 
         return redirect()->route('shipments.index')
             ->with('success', "Shipment #{$num} was deleted.");
