@@ -31,8 +31,11 @@
                         <div class="mt-2 flex items-center space-x-3 text-[10px] text-slate-500">
                             <span>{{ $n->created_at->diffForHumans() }}</span>
                             @if($n->shipment)
-                                <a href="{{ route('shipments.show', $n->shipment) }}" class="text-pink-400 hover:underline font-mono">
-                                    Shipment #{{ $n->shipment->shipment_number }} &rarr;
+                                <span class="text-slate-300 font-mono">
+                                    Shipment <x-tracking-number :number="'#' . $n->shipment->shipment_number" class="text-pink-300 font-bold px-1.5 py-0.5 rounded bg-[#120b24] border border-[#33215c]" />
+                                </span>
+                                <a href="{{ route('shipments.show', $n->shipment) }}" class="text-pink-400 hover:underline font-semibold">
+                                    {{ __('messages.shipments.view_timeline') }} &rarr;
                                 </a>
                             @endif
                         </div>

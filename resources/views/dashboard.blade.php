@@ -169,9 +169,9 @@
                         @forelse($recentShipments as $s)
                             <tr class="hover:bg-[#291a4d]/50 transition">
                                 <td class="py-3.5 px-4 font-mono font-bold text-pink-400">
-                                    <a href="{{ route('shipments.show', $s) }}" class="hover:underline">{{ $s->shipment_number }}</a>
+                                    <x-tracking-number :number="$s->shipment_number" class="inline-flex items-center px-2 py-0.5 rounded-md bg-pink-950/40 border border-pink-800/60 text-pink-300" />
                                     @if($user->isAdmin() || $user->isOperator())
-                                        <div class="text-[10px] text-slate-400 font-sans font-normal">{{ $s->customer->name }}</div>
+                                        <div class="text-[10px] text-slate-400 font-sans font-normal mt-0.5">{{ $s->customer->name }}</div>
                                     @endif
                                 </td>
                                 <td class="py-3.5 px-4">
@@ -231,9 +231,7 @@
                     @forelse($recentExceptions as $exc)
                         <div class="p-3.5 rounded-xl bg-[#120b24] border border-[#33215c] hover:border-[#3d276e] transition">
                             <div class="flex items-center justify-between">
-                                <span class="font-mono text-xs font-bold text-pink-400">
-                                    <a href="{{ route('shipments.show', $exc->shipment) }}" class="hover:underline">#{{ $exc->shipment->shipment_number }}</a>
-                                </span>
+                                <x-tracking-number :number="'#' . $exc->shipment->shipment_number" class="font-mono text-xs font-bold text-pink-300 px-1.5 py-0.5 rounded bg-[#1c1236] border border-[#33215c]" />
                                 <span class="px-2 py-0.5 rounded text-[10px] uppercase font-bold
                                     @if(strtoupper($exc->severity) === 'CRITICAL' || strtoupper($exc->severity) === 'HIGH') bg-rose-950 text-rose-300 border border-rose-800
                                     @elseif(strtoupper($exc->severity) === 'MEDIUM') bg-amber-950 text-amber-300 border border-amber-800
@@ -245,7 +243,10 @@
                             <p class="mt-1 text-[11px] text-slate-400 line-clamp-2">{{ $exc->description }}</p>
                             <div class="mt-2 text-[10px] text-slate-500 flex items-center justify-between">
                                 <span>Detected: {{ $exc->detected_at->diffForHumans() }}</span>
-                                <span class="uppercase font-mono text-amber-400 font-semibold text-[10px]">{{ $exc->status }}</span>
+                                <div class="flex items-center space-x-2">
+                                    <span class="uppercase font-mono text-amber-400 font-semibold text-[10px]">{{ $exc->status }}</span>
+                                    <a href="{{ route('shipments.show', $exc->shipment) }}" class="text-pink-400 hover:underline font-semibold">{{ __('messages.shipments.view_timeline') }} &rarr;</a>
+                                </div>
                             </div>
                         </div>
                     @empty

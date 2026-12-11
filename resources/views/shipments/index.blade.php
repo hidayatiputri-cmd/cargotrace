@@ -202,9 +202,7 @@
                     @forelse($shipments as $s)
                         <tr class="hover:bg-[#291a4d]/50 transition">
                             <td class="py-4 px-4 font-mono font-bold text-pink-400">
-                                <a href="{{ route('shipments.show', $s) }}" class="hover:underline flex items-center space-x-1.5">
-                                    <span>{{ $s->shipment_number }}</span>
-                                </a>
+                                <x-tracking-number :number="$s->shipment_number" class="inline-flex items-center px-2 py-0.5 rounded-md bg-pink-950/40 border border-pink-800/60 text-pink-300" />
                                 <div class="text-[10px] text-slate-400 font-sans font-normal mt-0.5">
                                     {{ __('messages.shipments.items_count', ['count' => $s->items_count]) }} &bull; {{ number_format($s->weight, 0) }} kg
                                 </div>

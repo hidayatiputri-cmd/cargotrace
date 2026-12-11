@@ -206,5 +206,46 @@
     </footer>
 
     @stack('scripts')
+    <script>
+        (function () {
+            function isProtectedTrackingTarget(node) {
+                if (!node) return false;
+                var el = node.nodeType === 1 ? node : node.parentElement;
+                return Boolean(el && el.closest && el.closest('[data-protected-tracking-number]'));
+            }
+
+            function isTrackingFocusedOrSelected(target) {
+                var selection = window.getSelection ? window.getSelection() : null;
+                var inFocusedTracking = isProtectedTrackingTarget(target) || isProtectedTrackingTarget(document.activeElement);
+                var inSelectedTracking = selection && (isProtectedTrackingTarget(selection.anchorNode) || isProtectedTrackingTarget(selection.focusNode));
+                return inFocusedTracking || inSelectedTracking;
+            }
+
+            document.addEventListener('keydown', function (event) {
+                if (!(event.ctrlKey || event.metaKey) || !event.key) {
+                    return;
+                }
+
+                var key = event.key.toLowerCase();
+                if (key !== 'c' && key !== 'x' && key !== 'v') {
+                    return;
+                }
+
+                if (isTrackingFocusedOrSelected(event.target)) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+            }, true);
+
+            ['copy', 'cut', 'paste'].forEach(function (clipboardEvent) {
+                document.addEventListener(clipboardEvent, function (event) {
+                    if (isTrackingFocusedOrSelected(event.target)) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                }, true);
+            });
+        })();
+    </script>
 </body>
 </html>

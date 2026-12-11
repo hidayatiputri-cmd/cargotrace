@@ -10,7 +10,9 @@
             </a>
             <div>
                 <div class="flex items-center space-x-3">
-                    <h1 class="text-2xl font-black font-mono text-white tracking-tight">{{ $shipment->shipment_number }}</h1>
+                    <h1 class="text-2xl font-black font-mono text-white tracking-tight">
+                        <x-tracking-number :number="$shipment->shipment_number" class="inline-block px-2 py-0.5 bg-[#120b24] border border-[#33215c] rounded-lg" />
+                    </h1>
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider
                         @if($shipment->current_status === 'delivered') bg-emerald-950 text-emerald-400 border border-emerald-800
                         @elseif($shipment->current_status === 'exception' || $shipment->is_delayed) bg-rose-950 text-rose-400 border border-rose-800

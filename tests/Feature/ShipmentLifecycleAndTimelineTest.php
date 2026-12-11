@@ -572,4 +572,47 @@ class ShipmentLifecycleAndTimelineTest extends TestCase
             'current_status' => 'created',
         ]);
     }
+
+    public function test_tracking_number_views_are_unlinked_and_copy_protected(): void
+    {
+        $shipment = $this->shipmentService->createShipment([
+            'shipment_number' => 'CT-PROTECT-99',
+            'customer_id' => $this->customer1->id,
+            'carrier_id' => $this->carrier->id,
+            'origin_location_id' => $this->origin->id,
+            'destination_location_id' => $this->destination->id,
+            'cargo_type' => 'Optical Gear',
+            'weight' => 400,
+            'volume' => 5,
+            'expected_departure' => now(),
+            'expected_arrival' => now()->addDays(4),
+        ], $this->operator);
+
+        $pages = [
+            $this->actingAs($this->customer1)->get(route('dashboard')),
+            $this->actingAs($this->customer1)->get(route('shipments.index')),
+            $this->actingAs($this->customer1)->get(route('shipments.show', $shipment)),
+            $this->actingAs($this->operator)->get(route('shipments.edit', $shipment)),
+            $this->actingAs($this->customer1)->get(route('notifications.index')),
+        ];
+
+        foreach ($pages as $response) {
+            $response->assertStatus(200);
+            $html = $response->getContent();
+
+            $this->assertStringContainsString('CT-PROTECT-99', $html);
+            $this->assertStringContainsString('data-protected-tracking-number="true"', $html);
+            $this->assertStringContainsString('user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;', $html);
+            $this->assertStringContainsString('oncopy="return false;"', $html);
+            $this->assertStringContainsString('oncut="return false;"', $html);
+            $this->assertStringContainsString('onpaste="return false;"', $html);
+            $this->assertStringContainsString('oncontextmenu="return false;"', $html);
+            $this->assertStringContainsString('ondragstart="return false;"', $html);
+            $this->assertStringContainsString("['copy', 'cut', 'paste']", $html);
+            $this->assertMatchesRegularExpression('/<span\b[^>]*data-protected-tracking-number="true"[^>]*>#?CT-PROTECT-99<\/span>/i', $html);
+
+            // Ensure tracking number is never wrapped directly in an <a> tag
+            $this->assertDoesNotMatchRegularExpression('/<a\b[^>]*>[^<]*#?CT-PROTECT-99[^<]*<\/a>/i', $html);
+        }
+    }
 }

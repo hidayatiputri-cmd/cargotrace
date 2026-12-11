@@ -7,7 +7,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
         </a>
         <div>
-            <h1 class="text-2xl font-extrabold text-white">Edit Shipment #{{ $shipment->shipment_number }}</h1>
+            <h1 class="text-2xl font-extrabold text-white">Edit Shipment <x-tracking-number :number="'#' . $shipment->shipment_number" class="font-mono text-pink-300 px-1.5 py-0.5 bg-[#120b24] border border-[#33215c] rounded-md" /></h1>
             <p class="text-xs text-slate-400">Modify operational parameters, route nodes and schedules</p>
         </div>
     </div>
